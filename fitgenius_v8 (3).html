@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FitGenius AI - Personal Trainer</title>
+    <style>
+        :root { --neon: #00ffcc; --bg: #050505; --card: #111; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: white; margin: 0; display: flex; align-items: center; justify-content: center; min-height: 100vh; }
+        .container { width: 90%; max-width: 500px; padding: 20px; }
+
+        .quiz-card { background: var(--card); padding: 30px; border-radius: 25px; border: 1px solid #333; box-shadow: 0 10px 40px rgba(0,0,0,0.5); }
+        .step { display: none; }
+        .step.active { display: block; animation: fadeIn 0.4s; }
+        input, select { width: 100%; padding: 15px; margin: 15px 0; border-radius: 12px; border: 1px solid #333; background: #000; color: white; font-size: 16px; box-sizing: border-box; }
+        .btn { background: var(--neon); color: black; border: none; padding: 18px; border-radius: 12px; font-weight: bold; cursor: pointer; width: 100%; font-size: 18px; transition: 0.3s; }
+        .btn:hover { transform: scale(1.02); box-shadow: 0 0 20px var(--neon); }
+
+        #main-app { display: none; width: 100%; text-align: center; }
+        .workout-card { background: var(--card); padding: 25px; border-radius: 30px; border: 2px solid var(--neon); position: relative; }
+        .day-badge { background: var(--neon); color: black; padding: 5px 15px; border-radius: 20px; font-weight: bold; position: absolute; top: -15px; right: 20px; }
+        .workout-list { text-align: right; margin: 20px 0; }
+        .ex-item { background: #1a1a1a; padding: 15px; border-radius: 12px; margin-bottom: 12px; border-right: 4px solid var(--neon); }
+        .ex-item b { color: var(--neon); display: block; font-size: 1.1em; }
+        .ex-item span { color: #bbb; font-size: 0.9em; display: block; margin-top: 5px; }
+
+        .progress-container { margin-top: 25px; }
+        .bar { width: 100%; height: 8px; background: #222; border-radius: 10px; overflow: hidden; }
+        .fill { height: 100%; background: var(--neon); width: 0%; transition: 1s; }
+        .disclaimer { font-size: 10px; color: #444; margin-top: 40px; border-top: 1px solid #222; padding-top: 10px; line-height: 1.5; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div id="quiz-flow" class="quiz-card">
+            <div id="step1" class="step active">
+                <h2 style="color:var(--neon)">FitGenius AI</h2>
+                <p>נעים להכיר! איך קוראים לך?</p>
+                <input type="text" id="inName" placeholder="הכנס שם...">
+                <button class="btn" onclick="toStep(2)">המשך</button>
+            </div>
+
+            <div id="step2" class="step">
+                <h2>מטרה וסביבה</h2>
+                <p>איפה תרצה להתאמן?</p>
+                <select id="inLoc">
+                    <option value="בית">אימון בבית (משקל גוף)</option>
+                    <option value="חדר כושר">חדר כושר (מכשירים ומשקולות)</option>
+                </select>
+                <p>מה היעד המרכזי?</p>
+                <select id="inGoal">
+                    <option value="חיטוב">חיטוב וקוביות 🔥</option>
+                    <option value="מסה">בניית מסת שריר 💪</option>
+                    <option value="נשי">גוף נשי וחטוב 🌸</option>
+                </select>
+                <button class="btn" onclick="finishQuiz()">צור לי תוכנית מותאמת!</button>
+            </div>
+        </div>
+
+        <div id="main-app">
+            <div class="workout-card">
+                <div class="day-badge" id="dayLabel">יום 1</div>
+                <h1 id="userHello">שלום!</h1>
+                <p id="planInfo" style="color:var(--neon); font-size: 0.9em;"></p>
+                
+                <div class="workout-list" id="workoutList"></div>
+
+                <button class="btn" onclick="completeWorkout()">סיימתי 30 דקות אימון ✅</button>
+            </div>
+
+            <div class="progress-container">
+                <div class="bar"><div class="fill" id="progressFill"></div></div>
+                <p id="progressStat" style="font-size:12px; color:#666; margin-top:8px;">0/30 ימים הושלמו</p>
+            </div>
+
+            <div class="disclaimer">
+                <b>הבהרת AI:</b> כל התוכניות באתר זה הופקו באמצעות בינה מלאכותית (AI) והן עשויות להכיל טעויות. האימונים הם בחינם לגמרי. השימוש באחריות המשתמש בלבד ואינו תחליף לייעוץ מקצועי.
+            </div>
+            <button onclick="resetApp()" style="background:none; border:none; color:#333; font-size:10px; margin-top:20px; cursor:pointer; text-decoration:underline;">איפוס והתחלה מחדש</button>
+        </div>
+    </div>
+
+    <script>
+        var day = 1;
+        var userName = '';
+        var loc = '';
+        var goal = '';
+
+        var plans = {
+            "חיטוב": {
+                בית: [
+                    [{ n: "בורפיז", s: "4 סטים", r: "12 חזרות", m: "45 ש' מנוחה" }, { n: "שכיבות סמיכה", s: "3 סטים", r: "15 חזרות", m: "45 ש' מנוחה" }, { n: "פלאנק", s: "3 סטים", r: "45 שניות", m: "30 ש' מנוחה" }],
+                    [{ n: "מכרעים (לאנג'ים)", s: "4 סטים", r: "12 לכל רגל", m: "45 ש' מנוחה" }, { n: "כפיפות בטן", s: "4 סטים", r: "25 חזרות", m: "30 ש' מנוחה" }, { n: "טיפוס הרים", s: "3 סטים", r: "40 שניות", m: "30 ש' מנוחה" }],
+                    [{ n: "סקוואט קפיצה", s: "4 סטים", r: "15 חזרות", m: "45 ש' מנוחה" }, { n: "שכיבות סמיכה יהלום", s: "3 סטים", r: "10 חזרות", m: "45 ש' מנוחה" }, { n: "הרמות רגליים", s: "3 סטים", r: "15 חזרות", m: "30 ש' מנוחה" }],
+                    [{ n: "ריצה במקום ספרינט", s: "5 סטים", r: "30 שניות", m: "30 ש' מנוחה" }, { n: "פלאנק צידי", s: "3 סטים", r: "30 ש' כל צד", m: "30 ש' מנוחה" }, { n: "סקוואטים", s: "4 סטים", r: "20 חזרות", m: "45 ש' מנוחה" }]
+                ],
+                "חדר כושר": [
+                    [{ n: "ריצה על הליכון", s: "1 סט", r: "15 דקות", m: "" }, { n: "כפיפות בטן במכונה", s: "4 סטים", r: "20 חזרות", m: "30 ש' מנוחה" }, { n: "חתירה בכבל", s: "3 סטים", r: "15 חזרות", m: "45 ש' מנוחה" }],
+                    [{ n: "אליפטיקל", s: "1 סט", r: "15 דקות", m: "" }, { n: "לחיצת רגליים", s: "4 סטים", r: "15 חזרות", m: "45 ש' מנוחה" }, { n: "פולי תחתון", s: "3 סטים", r: "15 חזרות", m: "45 ש' מנוחה" }],
+                    [{ n: "אופני כושר", s: "1 סט", r: "15 דקות", m: "" }, { n: "לחיצת חזה בכבל", s: "3 סטים", r: "15 חזרות", m: "45 ש' מנוחה" }, { n: "כפיפות בטן שוכב", s: "4 סטים", r: "20 חזרות", m: "30 ש' מנוחה" }],
+                    [{ n: "סטפר", s: "1 סט", r: "15 דקות", m: "" }, { n: "הרחקת רגליים במכונה", s: "4 סטים", r: "15 חזרות", m: "45 ש' מנוחה" }, { n: "פלאנק", s: "3 סטים", r: "45 שניות", m: "30 ש' מנוחה" }]
+                ]
+            },
+            "מסה": {
+                בית: [
+                    [{ n: "שכיבות סמיכה איטיות (3 ש' ירידה)", s: "5 סטים", r: "8 חזרות", m: "90 ש' מנוחה" }, { n: "שכיבות סמיכה יהלום", s: "4 סטים", r: "8 חזרות", m: "60 ש' מנוחה" }, { n: "פלאנק", s: "3 סטים", r: "60 שניות", m: "45 ש' מנוחה" }],
+                    [{ n: "סקוואט איטי (3 ש' ירידה)", s: "5 סטים", r: "10 חזרות", m: "90 ש' מנוחה" }, { n: "לאנג'ים", s: "4 סטים", r: "10 לכל רגל", m: "60 ש' מנוחה" }, { n: "עליית תאומים", s: "4 סטים", r: "20 חזרות", m: "45 ש' מנוחה" }],
+                    [{ n: "שכיבות סמיכה רחבות", s: "5 סטים", r: "10 חזרות", m: "90 ש' מנוחה" }, { n: "מתח (אם יש מוט)", s: "4 סטים", r: "מקסימום", m: "90 ש' מנוחה" }, { n: "הרמות רגליים", s: "3 סטים", r: "12 חזרות", m: "45 ש' מנוחה" }],
+                    [{ n: "שכיבות סמיכה פיקה", s: "4 סטים", r: "10 חזרות", m: "60 ש' מנוחה" }, { n: "סקוואט קפיצה", s: "4 סטים", r: "12 חזרות", m: "60 ש' מנוחה" }, { n: "פלאנק צידי", s: "3 סטים", r: "45 ש' כל צד", m: "45 ש' מנוחה" }]
+                ],
+                "חדר כושר": [
+                    [{ n: "לחיצת חזה בבנץ'", s: "5 סטים", r: "6-8 חזרות", m: "90 ש' מנוחה" }, { n: "פולי עליון", s: "4 סטים", r: "8 חזרות", m: "90 ש' מנוחה" }, { n: "לחיצת כתפיים", s: "3 סטים", r: "10 חזרות", m: "60 ש' מנוחה" }],
+                    [{ n: "לחיצת רגליים כבדה", s: "5 סטים", r: "8 חזרות", m: "90 ש' מנוחה" }, { n: "כפיפות ברכיים (Leg Curl)", s: "4 סטים", r: "10 חזרות", m: "60 ש' מנוחה" }, { n: "עגל (Calf Raise)", s: "4 סטים", r: "15 חזרות", m: "45 ש' מנוחה" }],
+                    [{ n: "חתירה בסקוואט (Bent Over Row)", s: "4 סטים", r: "8 חזרות", m: "90 ש' מנוחה" }, { n: "כלונס (Dip)", s: "4 סטים", r: "10 חזרות", m: "60 ש' מנוחה" }, { n: "כפיפות מרפק (Curl)", s: "3 סטים", r: "12 חזרות", m: "60 ש' מנוחה" }],
+                    [{ n: "סקוואט עם מוט", s: "5 סטים", r: "6 חזרות", m: "120 ש' מנוחה" }, { n: "לחיצת חזה בשיפוע", s: "4 סטים", r: "8 חזרות", m: "90 ש' מנוחה" }, { n: "פלאנק", s: "3 סטים", r: "60 שניות", m: "45 ש' מנוחה" }]
+                ]
+            },
+            "נשי": {
+                בית: [
+                    [{ n: "סקוואט רחב (Sumo)", s: "4 סטים", r: "20 חזרות", m: "45 ש' מנוחה" }, { n: "גשר ישבן (Glute Bridge)", s: "4 סטים", r: "20 חזרות", m: "30 ש' מנוחה" }, { n: "כפיפות בטן אופניים", s: "3 סטים", r: "30 חזרות", m: "30 ש' מנוחה" }],
+                    [{ n: "לאנג'ים קדימה", s: "4 סטים", r: "12 לכל רגל", m: "45 ש' מנוחה" }, { n: "פלאנק צידי", s: "3 סטים", r: "30 ש' כל צד", m: "30 ש' מנוחה" }, { n: "הרמת רגל אחורה (Donkey Kick)", s: "3 סטים", r: "15 לכל רגל", m: "30 ש' מנוחה" }],
+                    [{ n: "סקוואט קפיצה", s: "4 סטים", r: "15 חזרות", m: "45 ש' מנוחה" }, { n: "גשר ישבן רגל אחת", s: "3 סטים", r: "12 לכל רגל", m: "45 ש' מנוחה" }, { n: "הרמות רגליים בשכיבה", s: "3 סטים", r: "15 חזרות", m: "30 ש' מנוחה" }],
+                    [{ n: "מכרעים צידיים (Lateral Lunge)", s: "3 סטים", r: "12 לכל רגל", m: "45 ש' מנוחה" }, { n: "שכיבות סמיכה רחבות", s: "3 סטים", r: "12 חזרות", m: "45 ש' מנוחה" }, { n: "פלאנק + הרמת יד", s: "3 סטים", r: "10 לכל צד", m: "30 ש' מנוחה" }]
+                ],
+                "חדר כושר": [
+                    [{ n: "הרחקת רגליים במכונה", s: "4 סטים", r: "15 חזרות", m: "45 ש' מנוחה" }, { n: "לחיצת רגליים (רגליים גבוהות)", s: "4 סטים", r: "15 חזרות", m: "60 ש' מנוחה" }, { n: "כפיפות בטן במכונה", s: "3 סטים", r: "20 חזרות", m: "30 ש' מנוחה" }],
+                    [{ n: "סקוואט סומו עם דמבל", s: "4 סטים", r: "15 חזרות", m: "45 ש' מנוחה" }, { n: "כפיפות ברכיים (Leg Curl)", s: "4 סטים", r: "15 חזרות", m: "45 ש' מנוחה" }, { n: "פולי תחתון לישבן", s: "3 סטים", r: "15 חזרות", m: "45 ש' מנוחה" }],
+                    [{ n: "סטפר", s: "1 סט", r: "15 דקות", m: "" }, { n: "הרחקת ירכיים בכבל", s: "4 סטים", r: "15 לכל רגל", m: "45 ש' מנוחה" }, { n: "עגל (Calf Raise)", s: "4 סטים", r: "20 חזרות", m: "30 ש' מנוחה" }],
+                    [{ n: "אליפטיקל", s: "1 סט", r: "15 דקות", m: "" }, { n: "לחיצת כתפיים קלה", s: "3 סטים", r: "12 חזרות", m: "45 ש' מנוחה" }, { n: "פלאנק", s: "3 סטים", r: "45 שניות", m: "30 ש' מנוחה" }]
+                ]
+            }
+        };
+
+        function toStep(n) {
+            var steps = document.querySelectorAll('.step');
+            for (var i = 0; i < steps.length; i++) steps[i].classList.remove('active');
+            document.getElementById('step' + n).classList.add('active');
+        }
+
+        function finishQuiz() {
+            userName = document.getElementById('inName').value || "גיבור";
+            loc = document.getElementById('inLoc').value;
+            goal = document.getElementById('inGoal').value;
+            day = 1;
+            showApp();
+        }
+
+        function showApp() {
+            document.getElementById('quiz-flow').style.display = 'none';
+            document.getElementById('main-app').style.display = 'block';
+            renderWorkout();
+        }
+
+        function renderWorkout() {
+            document.getElementById('userHello').innerText = "שלום " + userName + "!";
+            document.getElementById('dayLabel').innerText = "יום " + day;
+            document.getElementById('planInfo').innerText = "תוכנית: " + goal + " | סביבה: " + loc;
+
+            var html = "";
+            if (day % 7 === 0) {
+                html = "<div class='ex-item'><b>💤 יום מנוחה</b><span>היום הגוף מתאושש. בצע מתיחות קלות ושתה הרבה מים.</span></div>";
+            } else {
+                var planGoal = plans[goal] || plans["חיטוב"];
+                var planLoc = planGoal[loc] || planGoal["בית"];
+                var dayIndex = (day - 1) % planLoc.length;
+                var currentList = planLoc[dayIndex];
+                html += "<div class='ex-item'><b>🔥 חימום (5 דק')</b><span>ריצה קלה במקום או הליכון</span></div>";
+                for (var i = 0; i < currentList.length; i++) {
+                    var ex = currentList[i];
+                    var rest = ex.m ? "<br>⏳ " + ex.m : "";
+                    html += "<div class='ex-item'><b>💪 " + ex.n + "</b><span>" + ex.s + " | " + ex.r + rest + "</span></div>";
+                }
+                html += "<div class='ex-item'><b>🧘 שחרור (5 דק')</b><span>מתיחות סטטיות ושחרור דופק</span></div>";
+            }
+
+            document.getElementById('workoutList').innerHTML = html;
+            document.getElementById('progressFill').style.width = ((day - 1) / 30 * 100) + "%";
+            document.getElementById('progressStat').innerText = (day - 1) + "/30 ימים הושלמו";
+        }
+
+        function completeWorkout() {
+            if (day < 30) {
+                day++;
+                renderWorkout();
+                window.scrollTo(0,0);
+            } else {
+                alert("מזל טוב! סיימת אתגר של 30 יום!");
+            }
+        }
+
+        function resetApp() {
+            if (confirm("זה ימחק את ההתקדמות שלך. להמשיך?")) {
+                location.reload();
+            }
+        }
+    </script>
+</body>
+</html>
